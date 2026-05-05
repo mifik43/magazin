@@ -1,0 +1,456 @@
+{% extends "base.html" %}
+
+{% block title %}Оформление заказа - TechShop{% endblock %}
+
+{% block extra_css %}
+<style>
+    .checkout-steps {
+        display: flex;
+        justify-content: space-between;
+        margin-bottom: 2rem;
+        position: relative;
+    }
+    
+    .checkout-steps::before {
+        content: '';
+        position: absolute;
+        top: 15px;
+        left: 0;
+        right: 0;
+        height: 2px;
+        background-color: #dee2e6;
+        z-index: 1;
+    }
+    
+    .step {
+        position: relative;
+        z-index: 2;
+        text-align: center;
+        flex: 1;
+    }
+    
+    .step-number {
+        width: 30px;
+        height: 30px;
+        border-radius: 50%;
+        background-color: #6c757d;
+        color: white;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin: 0 auto 0.5rem;
+        font-weight: bold;
+    }
+    
+    .step.active .step-number {
+        background-color: #4361ee;
+    }
+    
+    .step.completed .step-number {
+        background-color: #28a745;
+    }
+    
+    .step-label {
+        font-size: 0.875rem;
+        color: #6c757d;
+    }
+    
+    .step.active .step-label {
+        color: #4361ee;
+        font-weight: 600;
+    }
+    
+    .order-summary {
+        position: sticky;
+        top: 20px;
+    }
+    
+    .address-card {
+        border: 2px solid #dee2e6;
+        border-radius: 10px;
+        padding: 1rem;
+        cursor: pointer;
+        transition: all 0.3s ease;
+    }
+    
+    .address-card:hover {
+        border-color: #4361ee;
+        transform: translateY(-2px);
+    }
+    
+    .address-card.selected {
+        border-color: #4361ee;
+        background-color: rgba(67, 97, 238, 0.05);
+    }
+    
+    .payment-method {
+        border: 2px solid #dee2e6;
+        border-radius: 10px;
+        padding: 1rem;
+        cursor: pointer;
+        transition: all 0.3s ease;
+    }
+    
+    .payment-method:hover {
+        border-color: #4361ee;
+    }
+    
+    .payment-method.selected {
+        border-color: #4361ee;
+        background-color: rgba(67, 97, 238, 0.05);
+    }
+    
+    @media (max-width: 768px) {
+        .checkout-steps {
+            flex-direction: column;
+            gap: 1rem;
+        }
+        
+        .checkout-steps::before {
+            display: none;
+        }
+        
+        .step {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            text-align: left;
+        }
+        
+        .step-number {
+            margin: 0;
+            flex-shrink: 0;
+        }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+    <!-- Шаги оформления заказа -->
+    <div class="checkout-steps">
+        <div class="step active">
+            <div class="step-number">1</div>
+            <div class="step-label">Корзина</div>
+        </div>
+        <div class="step active">
+            <div class="step-number">2</div>
+            <div class="step-label">Оформление</div>
+        </div>
+        <div class="step">
+            <div class="step-number">3</div>
+            <div class="step-label">Оплата</div>
+        </div>
+        <div class="step">
+            <div class="step-number">4</div>
+            <div class="step-label">Завершение</div>
+        </div>
+    </div>
+    
+    <div class="row">
+        <!-- Форма оформления -->
+        <div class="col-lg-8 mb-4">
+            <div class="card shadow-sm">
+                <div class="card-header bg-primary text-white">
+                    <h4 class="mb-0">Данные для доставки</h4>
+                </div>
+                <div class="card-body">
+                    <form method="POST" id="checkoutForm">
+                        <!-- Выбор адреса -->
+                        <div class="mb-4">
+                            <h5 class="mb-3">Выберите адрес доставки</h5>
+                            
+                            {% if addresses %}
+                            <div class="row g-3" id="addressSelection">
+                                {% for address in addresses %}
+                                <div class="col-md-6">
+                                    <div class="address-card" data-address-id="{{ address.id }}">
+                                        <div class="form-check">
+                                            <input class="form-check-input" type="radio" 
+                                                   name="address_id" value="{{ address.id }}" 
+                                                   id="address{{ address.id }}" 
+                                                   {% if address.is_default %}checked{% endif %}>
+                                            <label class="form-check-label w-100" for="address{{ address.id }}">
+                                                <strong>{{ address.full_name }}</strong><br>
+                                                {{ address.phone }}<br>
+                                                {{ address.city }}, {{ address.address }}<br>
+                                                {% if address.postal_code %}
+                                                Индекс: {{ address.postal_code }}
+                                                {% endif %}
+                                            </label>
+                                        </div>
+                                        {% if address.is_default %}
+                                        <span class="badge bg-primary mt-2">По умолчанию</span>
+                                        {% endif %}
+                                    </div>
+                                </div>
+                                {% endfor %}
+                            </div>
+                            
+                            <button type="button" class="btn btn-outline-primary mt-3" 
+                                    data-bs-toggle="modal" data-bs-target="#newAddressModal">
+                                <i class="bi bi-plus-lg"></i> Новый адрес
+                            </button>
+                            
+                            {% else %}
+                            <div class="alert alert-info">
+                                У вас еще нет сохраненных адресов. Добавьте новый адрес доставки.
+                            </div>
+                            {% endif %}
+                        </div>
+                        
+                        <!-- Способ доставки -->
+                        <div class="mb-4">
+                            <h5 class="mb-3">Способ доставки</h5>
+                            <div class="row g-3">
+                                <div class="col-md-6">
+                                    <div class="payment-method delivery-method" data-method="standard">
+                                        <div class="form-check">
+                                            <input class="form-check-input" type="radio" 
+                                                   name="shipping_method" value="standard" 
+                                                   id="deliveryStandard" checked>
+                                            <label class="form-check-label w-100" for="deliveryStandard">
+                                                <strong>Курьерская доставка</strong><br>
+                                                <small class="text-muted">3-5 рабочих дней</small><br>
+                                                <strong class="text-success">
+                                                    {% if subtotal >= 10000 %}
+                                                    Бесплатно
+                                                    {% else %}
+                                                    500 ₽
+                                                    {% endif %}
+                                                </strong>
+                                            </label>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="payment-method delivery-method" data-method="express">
+                                        <div class="form-check">
+                                            <input class="form-check-input" type="radio" 
+                                                   name="shipping_method" value="express" 
+                                                   id="deliveryExpress">
+                                            <label class="form-check-label w-100" for="deliveryExpress">
+                                                <strong>Экспресс доставка</strong><br>
+                                                <small class="text-muted">1-2 рабочих дня</small><br>
+                                                <strong class="text-success">1 000 ₽</strong>
+                                            </label>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- Комментарий к заказу -->
+                        <div class="mb-4">
+                            <label for="notes" class="form-label">Комментарий к заказу (необязательно)</label>
+                            <textarea class="form-control" id="notes" name="notes" rows="3" 
+                                      placeholder="Дополнительные пожелания к заказу"></textarea>
+                        </div>
+                        
+                        <div class="d-flex justify-content-between">
+                            <a href="{{ url_for('cart.view_cart') }}" class="btn btn-outline-secondary">
+                                <i class="bi bi-arrow-left"></i> Назад к корзине
+                            </a>
+                            <button type="submit" class="btn btn-primary btn-lg">
+                                Перейти к оплате <i class="bi bi-arrow-right ms-2"></i>
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Итоги заказа -->
+        <div class="col-lg-4">
+            <div class="card shadow-sm order-summary">
+                <div class="card-header">
+                    <h5 class="mb-0">Ваш заказ</h5>
+                </div>
+                <div class="card-body">
+                    <div class="mb-3">
+                        <h6>Товары ({{ cart_items|sum(attribute='quantity') }})</h6>
+                        {% for item in cart_items %}
+                        <div class="d-flex justify-content-between mb-2">
+                            <div>
+                                {{ item.product.name }} × {{ item.quantity }}
+                            </div>
+                            <div>
+                                {{ (item.product.price * item.quantity)|int }} ₽
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                    
+                    <hr>
+                    
+                    <div class="mb-3">
+                        <div class="d-flex justify-content-between mb-2">
+                            <span>Подытог:</span>
+                            <span id="subtotal">{{ subtotal|int }} ₽</span>
+                        </div>
+                        <div class="d-flex justify-content-between mb-2">
+                            <span>Доставка:</span>
+                            <span id="shippingCost">
+                                {% if subtotal >= 10000 %}
+                                    Бесплатно
+                                {% else %}
+                                    500 ₽
+                                {% endif %}
+                            </span>
+                        </div>
+                        {% if subtotal >= 10000 %}
+                        <div class="alert alert-success small mb-2">
+                            <i class="bi bi-gift"></i> Бесплатная доставка при заказе от 10 000 ₽
+                        </div>
+                        {% endif %}
+                    </div>
+                    
+                    <hr>
+                    
+                    <div class="d-flex justify-content-between mb-3">
+                        <strong>Итого:</strong>
+                        <strong class="fs-5 text-primary" id="totalAmount">{{ total|int }} ₽</strong>
+                    </div>
+                    
+                    <div class="alert alert-info small">
+                        <i class="bi bi-info-circle"></i>
+                        Оплата производится после подтверждения заказа
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Модальное окно нового адреса -->
+<div class="modal fade" id="newAddressModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Новый адрес доставки</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <form id="newAddressForm">
+                    <div class="mb-3">
+                        <label class="form-label">ФИО</label>
+                        <input type="text" class="form-control" name="full_name" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Телефон</label>
+                        <input type="tel" class="form-control" name="phone" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Город</label>
+                        <input type="text" class="form-control" name="city" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Адрес</label>
+                        <textarea class="form-control" name="address" rows="2" required></textarea>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Почтовый индекс</label>
+                        <input type="text" class="form-control" name="postal_code">
+                    </div>
+                    <div class="form-check mb-3">
+                        <input class="form-check-input" type="checkbox" name="is_default" id="setDefault">
+                        <label class="form-check-label" for="setDefault">
+                            Сделать адресом по умолчанию
+                        </label>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Отмена</button>
+                <button type="button" class="btn btn-primary" id="saveAddressBtn">Сохранить адрес</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Выбор адреса
+    document.querySelectorAll('.address-card').forEach(card => {
+        card.addEventListener('click', function(e) {
+            if (!e.target.matches('input')) {
+                const radio = this.querySelector('input[type="radio"]');
+                radio.checked = true;
+                
+                // Снимаем выделение со всех карточек
+                document.querySelectorAll('.address-card').forEach(c => {
+                    c.classList.remove('selected');
+                });
+                
+                // Выделяем текущую карточку
+                this.classList.add('selected');
+            }
+        });
+    });
+    
+    // Выделяем выбранный адрес при загрузке
+    document.querySelectorAll('.address-card input:checked').forEach(radio => {
+        radio.closest('.address-card').classList.add('selected');
+    });
+    
+    // Выбор способа доставки
+    document.querySelectorAll('.delivery-method').forEach(method => {
+        method.addEventListener('click', function(e) {
+            if (!e.target.matches('input')) {
+                const radio = this.querySelector('input[type="radio"]');
+                radio.checked = true;
+                
+                // Обновляем стоимость доставки
+                updateShippingCost(radio.value);
+            }
+        });
+    });
+    
+    // Сохранение нового адреса
+    document.getElementById('saveAddressBtn').addEventListener('click', function() {
+        const form = document.getElementById('newAddressForm');
+        const formData = new FormData(form);
+        
+        fetch('{{ url_for("orders.save_address") }}', {
+            method: 'POST',
+            body: formData
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                location.reload();
+            } else {
+                alert(data.error || 'Ошибка сохранения адреса');
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            alert('Ошибка сети');
+        });
+    });
+    
+    // Обновление стоимости доставки
+    function updateShippingCost(method) {
+        const subtotal = {{ subtotal }};
+        let shippingCost = 0;
+        
+        if (method === 'standard') {
+            shippingCost = subtotal >= 10000 ? 0 : 500;
+        } else if (method === 'express') {
+            shippingCost = 1000;
+        }
+        
+        const total = subtotal + shippingCost;
+        
+        // Обновляем отображение
+        const shippingElement = document.getElementById('shippingCost');
+        const totalElement = document.getElementById('totalAmount');
+        
+        shippingElement.textContent = shippingCost === 0 ? 'Бесплатно' : shippingCost + ' ₽';
+        totalElement.textContent = total + ' ₽';
+    }
+});
+</script>
+{% endblock %}
