@@ -1,0 +1,225 @@
+{% extends "base.html" %}
+
+{% block title %}Главная - TechShop{% endblock %}
+
+{% block content %}
+<!-- Герой секция -->
+<section class="hero-section">
+    <div class="container">
+        <div class="row align-items-center">
+            <div class="col-lg-6 order-lg-1 order-2 mt-4 mt-lg-0">
+                <h1 class="display-5 fw-bold mb-3">Техника будущего уже сегодня!</h1>
+                <p class="lead mb-4">Откройте для себя мир инновационных технологий с лучшими ценами и гарантией качества</p>
+                <div class="d-flex flex-column flex-sm-row flex-wrap gap-2">
+                    <a href="{{ url_for('products.product_list') }}" class="btn btn-light btn-lg px-4 mb-2 mb-sm-0">
+                        <i class="bi bi-grid me-2"></i>Смотреть товары
+                    </a>
+                    <a href="#features" class="btn btn-outline-light btn-lg px-4">
+                        <i class="bi bi-info-circle me-2"></i>Узнать больше
+                    </a>
+                </div>
+            </div>
+            <div class="col-lg-6 order-lg-2 order-1 text-center">
+                <img src="https://images.unsplash.com/photo-1556656793-08538906a9f8?ixlib=rb-4.0.3&auto=format&fit=crop&w=500&q=80" 
+                     alt="Техника" class="img-fluid rounded-3 shadow-lg" loading="lazy">
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- Особенности -->
+<section id="features" class="py-4 py-md-5">
+    <div class="container">
+        <h2 class="text-center mb-4 mb-md-5">Почему выбирают нас?</h2>
+        <div class="row g-3 g-md-4">
+            <div class="col-md-4">
+                <div class="text-center p-3 p-md-4 h-100">
+                    <div class="bg-primary bg-opacity-10 text-primary rounded-circle p-3 d-inline-block mb-3">
+                        <i class="bi bi-shield-check fs-2"></i>
+                    </div>
+                    <h4 class="h5 mb-3">Гарантия качества</h4>
+                    <p class="small mb-0">Все товары проходят тщательную проверку перед отправкой. Гарантия до 2 лет.</p>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="text-center p-3 p-md-4 h-100">
+                    <div class="bg-primary bg-opacity-10 text-primary rounded-circle p-3 d-inline-block mb-3">
+                        <i class="bi bi-truck fs-2"></i>
+                    </div>
+                    <h4 class="h5 mb-3">Быстрая доставка</h4>
+                    <p class="small mb-0">Доставка по всей России от 1 дня. Бесплатная доставка при заказе от 10 000₽</p>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="text-center p-3 p-md-4 h-100">
+                    <div class="bg-primary bg-opacity-10 text-primary rounded-circle p-3 d-inline-block mb-3">
+                        <i class="bi bi-headset fs-2"></i>
+                    </div>
+                    <h4 class="h5 mb-3">Поддержка 24/7</h4>
+                    <p class="small mb-0">Наша служба поддержки всегда готова помочь вам с выбором и решением вопросов.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- Популярные товары -->
+<section class="py-4 py-md-5 bg-light">
+    <div class="container">
+        <div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center mb-4">
+            <div class="mb-3 mb-md-0">
+                <h2 class="mb-1">Популярные товары</h2>
+                <p class="text-muted small mb-0">Самые востребованные товары этого месяца</p>
+            </div>
+            <a href="{{ url_for('products.product_list') }}" class="btn btn-outline-primary">
+                Все товары <i class="bi bi-arrow-right ms-1"></i>
+            </a>
+        </div>
+        
+        <div class="row g-3">
+            {% if products %}
+                {% for product in products[:4] %}
+                <div class="col-6 col-md-4 col-lg-3">
+                    <div class="card product-card h-100">
+                        {% if product.image %}
+                        <img src="{{ product.image }}" class="card-img-top product-img" alt="{{ product.name }}" loading="lazy">
+                        {% else %}
+                        <div class="product-img bg-secondary d-flex align-items-center justify-content-center">
+                            <i class="bi bi-image text-white fs-1"></i>
+                        </div>
+                        {% endif %}
+                        <div class="card-body d-flex flex-column p-3">
+                            <h5 class="card-title h6 mb-2">{{ product.name|truncate(40) }}</h5>
+                            <p class="card-text text-muted small mb-3 flex-grow-1">{{ product.description[:50] }}...</p>
+                            <div class="mt-auto">
+                                <div class="d-flex justify-content-between align-items-center mb-3">
+                                    <span class="product-price">{{ product.price|int }} ₽</span>
+                                    <span class="badge {{ 'bg-success' if product.stock > 0 else 'bg-danger' }} small">
+                                        {{ 'В наличии' if product.stock > 0 else 'Нет' }}
+                                    </span>
+                                </div>
+                                <div class="d-grid gap-2">
+                                    <a href="{{ url_for('products.product_detail', product_id=product.id) }}" 
+                                       class="btn btn-outline-primary btn-sm">
+                                        <i class="bi bi-eye me-1"></i>Подробнее
+                                    </a>
+                                    {% if current_user.is_authenticated and product.stock > 0 %}
+                                    <a href="{{ url_for('cart.add_to_cart', product_id=product.id) }}" 
+                                       class="btn btn-primary btn-sm add-to-cart-btn">
+                                        <i class="bi bi-cart-plus me-1"></i>В корзину
+                                    </a>
+                                    {% endif %}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                {% endfor %}
+            {% else %}
+                <div class="col-12 text-center py-5">
+                    <div class="bg-white p-4 p-md-5 rounded-3 shadow-sm">
+                        <i class="bi bi-box-seam display-4 text-muted mb-3"></i>
+                        <h4 class="h5 mb-3">Товары скоро появятся</h4>
+                        <p class="text-muted small mb-0">Мы активно пополняем ассортимент</p>
+                    </div>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+</section>
+
+<!-- Быстрые категории для мобильных -->
+<div class="d-lg-none py-3 border-top">
+    <div class="container">
+        <div class="row g-2">
+            <div class="col-4">
+                <a href="{{ url_for('products.product_list') }}?category=Смартфоны" 
+                   class="btn btn-outline-primary w-100 h-100 d-flex flex-column align-items-center justify-content-center p-2">
+                    <i class="bi bi-phone fs-4 mb-1"></i>
+                    <span class="small">Смартфоны</span>
+                </a>
+            </div>
+            <div class="col-4">
+                <a href="{{ url_for('products.product_list') }}?category=Ноутбуки" 
+                   class="btn btn-outline-primary w-100 h-100 d-flex flex-column align-items-center justify-content-center p-2">
+                    <i class="bi bi-laptop fs-4 mb-1"></i>
+                    <span class="small">Ноутбуки</span>
+                </a>
+            </div>
+            <div class="col-4">
+                <a href="{{ url_for('products.product_list') }}?category=Аксессуары" 
+                   class="btn btn-outline-primary w-100 h-100 d-flex flex-column align-items-center justify-content-center p-2">
+                    <i class="bi bi-headphones fs-4 mb-1"></i>
+                    <span class="small">Аксессуары</span>
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Рассылка -->
+<section class="py-4 py-md-5">
+    <div class="container">
+        <div class="row justify-content-center">
+            <div class="col-md-10 col-lg-8">
+                <div class="bg-primary text-white p-4 p-md-5 rounded-3 text-center">
+                    <i class="bi bi-envelope-check display-4 mb-3"></i>
+                    <h3 class="h4 mb-3">Подпишитесь на рассылку</h3>
+                    <p class="mb-4 small">Получайте первыми информацию о новых поступлениях и специальных предложениях</p>
+                    <form class="d-flex flex-column flex-md-row gap-2">
+                        <input type="email" class="form-control form-control-lg" placeholder="Ваш email" required>
+                        <button type="submit" class="btn btn-light btn-lg px-4">
+                            Подписаться
+                        </button>
+                    </form>
+                    <p class="small text-white-50 mt-3 mb-0">Отправляя email, вы соглашаетесь с политикой конфиденциальности</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// Инициализация слайдера для мобильных
+if (window.innerWidth < 768) {
+    document.addEventListener('DOMContentLoaded', function() {
+        const productCards = document.querySelectorAll('.product-card');
+        productCards.forEach(card => {
+            card.addEventListener('touchstart', handleTouchStart, false);
+            card.addEventListener('touchmove', handleTouchMove, false);
+        });
+        
+        let xDown = null;
+        let yDown = null;
+        
+        function handleTouchStart(evt) {
+            xDown = evt.touches[0].clientX;
+            yDown = evt.touches[0].clientY;
+        }
+        
+        function handleTouchMove(evt) {
+            if (!xDown || !yDown) return;
+            
+            const xUp = evt.touches[0].clientX;
+            const yUp = evt.touches[0].clientY;
+            
+            const xDiff = xDown - xUp;
+            const yDiff = yDown - yUp;
+            
+            if (Math.abs(xDiff) > Math.abs(yDiff)) {
+                if (xDiff > 0) {
+                    // Свайп влево
+                } else {
+                    // Свайп вправо
+                }
+            }
+            
+            xDown = null;
+            yDown = null;
+        }
+    });
+}
+</script>
+{% endblock %}

@@ -1,0 +1,487 @@
+{% extends "base.html" %}
+
+{% block title %}Каталог товаров - TechShop{% endblock %}
+
+{% block extra_css %}
+<style>
+    /* Стили для мобильных фильтров */
+    .mobile-filters {
+        position: sticky;
+        top: 56px;
+        z-index: 990;
+        background: white;
+        padding: 1rem 0;
+        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+    }
+    
+    @media (max-width: 768px) {
+        .mobile-filters {
+            top: 0;
+        }
+        
+        .filter-buttons {
+            display: flex;
+            gap: 0.5rem;
+            overflow-x: auto;
+            padding-bottom: 0.5rem;
+            -webkit-overflow-scrolling: touch;
+            scrollbar-width: none;
+        }
+        
+        .filter-buttons::-webkit-scrollbar {
+            display: none;
+        }
+        
+        .filter-btn {
+            white-space: nowrap;
+            padding: 0.5rem 1rem;
+            border-radius: 20px;
+            font-size: 0.875rem;
+        }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<!-- Мобильные фильтры -->
+<div class="mobile-filters d-block d-md-none">
+    <div class="container">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h5 class="mb-0">Фильтры</h5>
+            <button class="btn btn-sm btn-outline-primary" type="button" data-bs-toggle="collapse" 
+                    data-bs-target="#filtersCollapse">
+                <i class="bi bi-funnel"></i>
+            </button>
+        </div>
+        
+        <!-- Быстрые фильтры -->
+        <div class="filter-buttons">
+            <button class="btn btn-outline-primary filter-btn active" data-filter="all">
+                Все
+            </button>
+            <button class="btn btn-outline-primary filter-btn" data-filter="available">
+                В наличии
+            </button>
+            <button class="btn btn-outline-primary filter-btn" data-filter="price_asc">
+                Дешевые
+            </button>
+            <button class="btn btn-outline-primary filter-btn" data-filter="price_desc">
+                Дорогие
+            </button>
+            {% if categories %}
+                {% for category in categories %}
+                <button class="btn btn-outline-primary filter-btn" data-filter="category_{{ category }}">
+                    {{ category }}
+                </button>
+                {% endfor %}
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<div class="container py-4">
+    <!-- Заголовок и фильтры для десктопа -->
+    <div class="d-none d-md-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h1 class="mb-1">Каталог товаров</h1>
+            <p class="text-muted mb-0">{{ total_products }} товаров</p>
+        </div>
+        
+        <div class="d-flex gap-2">
+            <select class="form-select w-auto" id="sortSelect">
+                <option value="default" selected>Сортировка</option>
+                <option value="price_asc">По возрастанию цены</option>
+                <option value="price_desc">По убыванию цены</option>
+                <option value="name_asc">По названию (А-Я)</option>
+                <option value="name_desc">По названию (Я-А)</option>
+                <option value="stock_desc">По наличию</option>
+            </select>
+            <button class="btn btn-outline-primary" type="button" data-bs-toggle="collapse" 
+                    data-bs-target="#filtersCollapse">
+                <i class="bi bi-funnel me-1"></i> Фильтры
+            </button>
+        </div>
+    </div>
+    
+    <!-- Фильтры (десктоп и мобильный) -->
+    <div class="collapse mb-4" id="filtersCollapse">
+        <div class="card">
+            <div class="card-body">
+                <form class="row g-3" id="filterForm">
+                    <div class="col-md-3">
+                        <label class="form-label">Цена</label>
+                        <div class="d-flex gap-2 align-items-center">
+                            <input type="number" class="form-control" id="priceMin" placeholder="от" min="0">
+                            <span class="text-muted">—</span>
+                            <input type="number" class="form-control" id="priceMax" placeholder="до" min="0">
+                        </div>
+                    </div>
+                    
+                    <div class="col-md-3">
+                        <label class="form-label">Категория</label>
+                        <select class="form-select" id="categoryFilter">
+                            <option value="">Все категории</option>
+                            {% if categories %}
+                                {% for category in categories %}
+                                <option value="{{ category }}">{{ category }}</option>
+                                {% endfor %}
+                            {% endif %}
+                        </select>
+                    </div>
+                    
+                    <div class="col-md-3">
+                        <label class="form-label">Наличие</label>
+                        <select class="form-select" id="stockFilter">
+                            <option value="">Все</option>
+                            <option value="in_stock">В наличии</option>
+                            <option value="low_stock">Мало осталось</option>
+                            <option value="out_of_stock">Нет в наличии</option>
+                        </select>
+                    </div>
+                    
+                    <div class="col-md-3 d-flex align-items-end">
+                        <div class="d-flex gap-2 w-100">
+                            <button type="submit" class="btn btn-primary flex-grow-1">
+                                <i class="bi bi-search me-1"></i> Применить
+                            </button>
+                            <button type="reset" class="btn btn-outline-secondary">
+                                <i class="bi bi-x-circle"></i>
+                            </button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Поиск на мобильных -->
+    <div class="d-block d-md-none mb-4">
+        <div class="input-group">
+            <span class="input-group-text bg-white">
+                <i class="bi bi-search"></i>
+            </span>
+            <input type="search" class="form-control" id="mobileSearch" 
+                   placeholder="Поиск товаров..." autocomplete="off">
+        </div>
+    </div>
+    
+    <!-- Список товаров -->
+    {% if products %}
+    <div class="row row-cols-1 row-cols-sm-2 row-cols-md-3 row-cols-lg-4 g-3" id="productsGrid">
+        {% for product in products %}
+        <div class="col product-item scroll-animate" 
+             data-name="{{ product.name|lower }}" 
+             data-price="{{ product.price }}" 
+             data-category="{{ product.category }}"
+             data-stock="{{ product.stock }}">
+            <div class="card product-card h-100">
+                <div class="product-img-container position-relative">
+                    {% if product.image %}
+                    <img src="{{ product.image }}" 
+                         data-src="{{ product.image }}" 
+                         class="card-img-top product-img" 
+                         alt="{{ product.name }}"
+                         loading="lazy">
+                    {% else %}
+                    <div class="product-img bg-secondary d-flex align-items-center justify-content-center">
+                        <i class="bi bi-image text-white fs-1"></i>
+                    </div>
+                    {% endif %}
+                    
+                    <!-- Бейджы на карточке -->
+                    <div class="product-badge">
+                        {% if product.stock == 0 %}
+                        <span class="badge bg-danger">Нет в наличии</span>
+                        {% elif product.stock < 5 %}
+                        <span class="badge bg-warning">Мало</span>
+                        {% endif %}
+                    </div>
+                </div>
+                
+                <div class="card-body d-flex flex-column p-3">
+                    <h5 class="card-title fs-6 mb-2" style="min-height: 3em;">
+                        {{ product.name }}
+                    </h5>
+                    
+                    <p class="card-text text-muted small mb-3 flex-grow-1">
+                        {{ product.description[:60] }}{% if product.description|length > 60 %}...{% endif %}
+                    </p>
+                    
+                    <div class="mt-auto">
+                        <div class="d-flex justify-content-between align-items-center mb-3">
+                            <span class="product-price fw-bold fs-5">
+                                {{ product.price|int }} ₽
+                            </span>
+                            <span class="product-stock small text-muted">
+                                {{ product.stock }} шт.
+                            </span>
+                        </div>
+                        
+                        <div class="d-grid gap-2">
+                            <a href="{{ url_for('products.product_detail', product_id=product.id) }}" 
+                               class="btn btn-outline-primary">
+                                <i class="bi bi-eye me-1"></i> Подробнее
+                            </a>
+                            
+                            {% if current_user.is_authenticated and product.stock > 0 %}
+                            <a href="{{ url_for('cart.add_to_cart', product_id=product.id) }}" 
+                               class="btn btn-primary add-to-cart-btn">
+                                <i class="bi bi-cart-plus me-1"></i> В корзину
+                            </a>
+                            {% elif not current_user.is_authenticated and product.stock > 0 %}
+                            <a href="{{ url_for('auth.login') }}" class="btn btn-primary">
+                                <i class="bi bi-cart-plus me-1"></i> Купить
+                            </a>
+                            {% elif product.stock == 0 %}
+                            <button class="btn btn-secondary" disabled>
+                                <i class="bi bi-x-circle me-1"></i> Нет в наличии
+                            </button>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    
+    {% else %}
+    <div class="text-center py-5">
+        <div class="empty-state">
+            <div class="empty-state-icon">
+                <i class="bi bi-search display-1"></i>
+            </div>
+            <h3 class="mb-3">Товары не найдены</h3>
+            <p class="text-muted mb-4">Попробуйте изменить параметры поиска или фильтрации</p>
+            <a href="{{ url_for('products.product_list') }}" class="btn btn-primary">
+                Сбросить фильтры
+            </a>
+        </div>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Мобильный поиск
+    const mobileSearch = document.getElementById('mobileSearch');
+    if (mobileSearch) {
+        let searchTimeout;
+        
+        mobileSearch.addEventListener('input', function() {
+            clearTimeout(searchTimeout);
+            searchTimeout = setTimeout(() => {
+                filterProducts();
+            }, 300);
+        });
+    }
+    
+    // Быстрые фильтры на мобильных
+    document.querySelectorAll('.filter-btn').forEach(btn => {
+        btn.addEventListener('click', function() {
+            // Убираем активный класс у всех кнопок
+            document.querySelectorAll('.filter-btn').forEach(b => {
+                b.classList.remove('active');
+                b.classList.remove('btn-primary');
+                b.classList.add('btn-outline-primary');
+            });
+            
+            // Добавляем активный класс текущей кнопке
+            this.classList.add('active');
+            this.classList.remove('btn-outline-primary');
+            this.classList.add('btn-primary');
+            
+            // Применяем фильтр
+            const filter = this.dataset.filter;
+            applyQuickFilter(filter);
+        });
+    });
+    
+    // Фильтрация товаров
+    function filterProducts() {
+        const searchTerm = mobileSearch ? mobileSearch.value.toLowerCase() : '';
+        const priceMin = document.getElementById('priceMin') ? parseInt(document.getElementById('priceMin').value) || 0 : 0;
+        const priceMax = document.getElementById('priceMax') ? parseInt(document.getElementById('priceMax').value) || Infinity : Infinity;
+        const category = document.getElementById('categoryFilter') ? document.getElementById('categoryFilter').value : '';
+        const stockFilter = document.getElementById('stockFilter') ? document.getElementById('stockFilter').value : '';
+        
+        document.querySelectorAll('.product-item').forEach(item => {
+            const name = item.dataset.name;
+            const price = parseFloat(item.dataset.price);
+            const categoryValue = item.dataset.category;
+            const stock = parseInt(item.dataset.stock);
+            
+            let visible = true;
+            
+            // Поиск по названию
+            if (searchTerm && !name.includes(searchTerm)) {
+                visible = false;
+            }
+            
+            // Фильтр по цене
+            if (price < priceMin || price > priceMax) {
+                visible = false;
+            }
+            
+            // Фильтр по категории
+            if (category && categoryValue !== category) {
+                visible = false;
+            }
+            
+            // Фильтр по наличию
+            if (stockFilter === 'in_stock' && stock <= 0) {
+                visible = false;
+            } else if (stockFilter === 'low_stock' && (stock > 5 || stock === 0)) {
+                visible = false;
+            } else if (stockFilter === 'out_of_stock' && stock > 0) {
+                visible = false;
+            }
+            
+            item.style.display = visible ? 'block' : 'none';
+        });
+        
+        // Показываем сообщение, если ничего не найдено
+        const visibleItems = document.querySelectorAll('.product-item[style*="block"]').length;
+        const noResults = document.getElementById('noResults');
+        
+        if (visibleItems === 0) {
+            if (!noResults) {
+                const grid = document.getElementById('productsGrid');
+                if (grid) {
+                    const message = document.createElement('div');
+                    message.id = 'noResults';
+                    message.className = 'col-12 text-center py-5';
+                    message.innerHTML = `
+                        <div class="empty-state">
+                            <div class="empty-state-icon">
+                                <i class="bi bi-search display-1"></i>
+                            </div>
+                            <h3 class="mb-3">Товары не найдены</h3>
+                            <p class="text-muted mb-4">Попробуйте другие параметры поиска</p>
+                        </div>
+                    `;
+                    grid.appendChild(message);
+                }
+            }
+        } else if (noResults) {
+            noResults.remove();
+        }
+    }
+    
+    // Быстрые фильтры
+    function applyQuickFilter(filter) {
+        const items = document.querySelectorAll('.product-item');
+        
+        items.forEach(item => {
+            let visible = true;
+            const price = parseFloat(item.dataset.price);
+            const category = item.dataset.category;
+            const stock = parseInt(item.dataset.stock);
+            
+            switch(filter) {
+                case 'all':
+                    visible = true;
+                    break;
+                case 'available':
+                    visible = stock > 0;
+                    break;
+                case 'price_asc':
+                    // Сортировка по возрастанию цены
+                    const sortedAsc = Array.from(items).sort((a, b) => 
+                        parseFloat(a.dataset.price) - parseFloat(b.dataset.price)
+                    );
+                    reorderProducts(sortedAsc);
+                    return;
+                case 'price_desc':
+                    // Сортировка по убыванию цены
+                    const sortedDesc = Array.from(items).sort((a, b) => 
+                        parseFloat(b.dataset.price) - parseFloat(a.dataset.price)
+                    );
+                    reorderProducts(sortedDesc);
+                    return;
+                default:
+                    if (filter.startsWith('category_')) {
+                        const filterCategory = filter.replace('category_', '');
+                        visible = category === filterCategory;
+                    }
+            }
+            
+            item.style.display = visible ? 'block' : 'none';
+        });
+        
+        // Анимируем появление отфильтрованных товаров
+        document.querySelectorAll('.product-item[style*="block"]').forEach((item, index) => {
+            setTimeout(() => {
+                item.classList.add('animate__animated', 'animate__fadeIn');
+            }, index * 50);
+        });
+    }
+    
+    // Перестановка товаров при сортировке
+    function reorderProducts(sortedItems) {
+        const grid = document.getElementById('productsGrid');
+        if (!grid) return;
+        
+        // Сохраняем текущие анимации
+        const currentAnimations = [];
+        sortedItems.forEach(item => {
+            currentAnimations.push(item.innerHTML);
+        });
+        
+        // Очищаем и переставляем
+        grid.innerHTML = '';
+        sortedItems.forEach(item => {
+            grid.appendChild(item);
+        });
+        
+        // Добавляем анимацию появления
+        sortedItems.forEach((item, index) => {
+            item.style.opacity = '0';
+            item.style.transform = 'translateY(20px)';
+            
+            setTimeout(() => {
+                item.style.transition = 'all 0.3s ease';
+                item.style.opacity = '1';
+                item.style.transform = 'translateY(0)';
+            }, index * 50);
+        });
+    }
+    
+    // Сортировка через select
+    const sortSelect = document.getElementById('sortSelect');
+    if (sortSelect) {
+        sortSelect.addEventListener('change', function() {
+            applyQuickFilter(this.value);
+        });
+    }
+    
+    // Форма фильтров
+    const filterForm = document.getElementById('filterForm');
+    if (filterForm) {
+        filterForm.addEventListener('submit', function(e) {
+            e.preventDefault();
+            filterProducts();
+            
+            // Закрываем фильтры на мобильных
+            if (window.innerWidth < 768) {
+                const filtersCollapse = document.getElementById('filtersCollapse');
+                if (filtersCollapse) {
+                    const bsCollapse = new bootstrap.Collapse(filtersCollapse, {
+                        toggle: false
+                    });
+                    bsCollapse.hide();
+                }
+            }
+        });
+        
+        filterForm.addEventListener('reset', function() {
+            setTimeout(() => {
+                filterProducts();
+            }, 100);
+        });
+    }
+});
+</script>
+{% endblock %}
