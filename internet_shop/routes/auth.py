@@ -3,13 +3,9 @@ from flask_login import login_user, logout_user, login_required, current_user
 from internet_shop.forms.forms import LoginForm, RegistrationForm
 from internet_shop.models.models import User
 from internet_shop import db
-import hashlib
+from internet_shop.passwords import hash_password, verify_password
 
 bp = Blueprint('auth', __name__)
-
-def hash_password(password):
-    """Функция хеширования пароля"""
-    return hashlib.sha256(password.encode()).hexdigest()
 
 @bp.route('/login', methods=['GET', 'POST'])
 def login():
@@ -20,7 +16,14 @@ def login():
     if form.validate_on_submit():
         user = User.query.filter_by(email=form.email.data).first()
         # Проверяем хеш пароля
-        if user and user.password_hash == hash_password(form.password.data):
+        ok, upgrade = verify_password(user.password_hash if user else None, form.password.data)
+        if user and ok:
+            if upgrade and user.role in ('admin', 'manager'):
+                flash('Для старой учётной записи сотрудника требуется безопасный локальный сброс пароля.', 'danger')
+                return redirect(url_for('auth.login'))
+            if upgrade:
+                user.password_hash = hash_password(form.password.data)
+                db.session.commit()
             login_user(user)
             flash('Вы успешно вошли в систему!', 'success')
             return redirect(url_for('main.index'))

@@ -1,6 +1,8 @@
 from flask import Blueprint, render_template, redirect, url_for, flash, request, abort
 from flask_login import login_required, current_user
 from internet_shop.models.models import Product, User, CartItem, USER_ROLES
+from internet_shop.passwords import hash_password
+from runtime_security import strong_password
 from internet_shop.forms.forms import ProductForm
 from internet_shop import db
 from werkzeug.utils import secure_filename
@@ -227,8 +229,14 @@ def create_user():
         return redirect(url_for('admin.manage_users'))
     
     # Хешируем пароль
-    import hashlib
-    password_hash = hashlib.sha256(password.encode()).hexdigest()
+    if role not in USER_ROLES.values():
+        abort(400)
+    try:
+        strong_password(password, username)
+    except ValueError as exc:
+        flash(str(exc), 'danger')
+        return redirect(url_for('admin.manage_users'))
+    password_hash = hash_password(password)
     
     user = User(
         username=username,

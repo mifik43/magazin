@@ -1,6 +1,7 @@
 from flask import Flask, render_template
 from flask_sqlalchemy import SQLAlchemy
 from flask_login import LoginManager
+from runtime_security import require_secret_key
 
 db = SQLAlchemy()
 login_manager = LoginManager()
@@ -8,6 +9,7 @@ login_manager = LoginManager()
 def create_app(config_class='config.Config'):
     app = Flask(__name__)
     app.config.from_object(config_class)
+    app.config["SECRET_KEY"] = require_secret_key(app.config.get("SECRET_KEY"))
     
     # Инициализация расширений
     db.init_app(app)
